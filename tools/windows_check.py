@@ -16,8 +16,11 @@ with open(os.path.join(music, "Ana Šimić - Ljetna noć.lrc"), "w", encoding="u
 with open(os.path.join(out, "Petak.m3u"), "wb") as f:
     f.write("#EXTM3U\r\nGlazba\\Čičak - Žuti đir.wav\r\nQ:\\nema\\Izgubljeno.mp3\r\n".encode("cp1250"))
 
-env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333")
-app = subprocess.Popen([exe], env=env)
+# The policy Microsoft provides for this; the environment variable is ignored for administrators.
+for root in ("HKLM", "HKCU"):
+    subprocess.run(["reg", "add", root + r"\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments",
+                    "/v", "bongplayer.exe", "/t", "REG_SZ", "/d", "--remote-debugging-port=9333", "/f"], capture_output=True)
+app = subprocess.Popen([exe])
 failed = []
 try:
     with sync_playwright() as p:
