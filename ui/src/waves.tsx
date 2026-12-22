@@ -169,7 +169,7 @@ function paintLyrics(g: CanvasRenderingContext2D, l: ReturnType<typeof get>["lyr
     if (t > t1) break;
     if (!text) continue;
     const [x, x2] = [X(t), X(Math.min(l.lines[i + 1]?.t ?? end, t + 12))];
-    g.globalAlpha = i === now ? 0.95 : 0.6;
+    g.globalAlpha = i === now ? 1 : 0.78;
     g.fillStyle = LYRIC[i % LYRIC.length];
     g.fillRect(x, top, Math.max(2, x2 - x - 2 * k), 17 * k);
     g.globalAlpha = 1;

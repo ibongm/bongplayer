@@ -17,7 +17,7 @@ function Appearance() {
     <div className="skins" role="radiogroup" aria-label="Skin">
       {SKINS.map(([id, label, c]) => (
         <button key={id} role="radio" aria-checked={skin === id} onClick={() => { applySkin(id); act({ type: "ui", key: "skin", value: id }, (s) => { s.ui.skin = id; }); }}>
-          <svg viewBox="0 0 120 64" aria-hidden><rect width="120" height="64" fill={c[0]} /><rect x="6" y="8" width="48" height="48" rx="3" fill={c[1]} /><rect x="66" y="8" width="48" height="48" rx="3" fill={c[1]} /><circle cx="30" cy="32" r="15" fill="none" stroke={c[2]} strokeWidth="4" /><circle cx="90" cy="32" r="15" fill="none" stroke={c[3]} strokeWidth="4" /></svg>
+          <svg viewBox="0 0 120 64" preserveAspectRatio="none" aria-hidden><rect width="120" height="64" fill={c[0]} /><rect x="6" y="8" width="48" height="48" rx="3" fill={c[1]} /><rect x="66" y="8" width="48" height="48" rx="3" fill={c[1]} /><circle cx="30" cy="32" r="15" fill="none" stroke={c[2]} strokeWidth="4" /><circle cx="90" cy="32" r="15" fill="none" stroke={c[3]} strokeWidth="4" /></svg>
           {label}
         </button>
       ))}

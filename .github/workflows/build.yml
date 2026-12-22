@@ -45,6 +45,17 @@ jobs:
           $p.CloseMainWindow() | Out-Null
           if (-not $p.WaitForExit(10000)) { throw "BongPlayer did not close" }
           Write-Host "Started, stayed up and closed normally."
+      - name: Use the real window
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          pip install --quiet playwright
+          python tools/windows_check.py target/release/bongplayer.exe screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: BongPlayer-Windows

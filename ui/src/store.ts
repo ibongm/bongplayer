@@ -78,6 +78,9 @@ function take(s: State) {
 async function loadWave(d: D) {
   const path = S.state?.decks[d].track?.path;
   const data = path ? await wave(path) : empty;
+  // Quiet recordings fill the picture as well as loud ones do.
+  const top = data.reduce((a, b) => Math.max(a, b), 0);
+  if (top > 20 && top < 250) for (let i = 0; i < data.length; i++) data[i] = Math.round((data[i] * 250) / top);
   if (S.state?.decks[d].track?.path !== path) return;
   const waves: Shape["waves"] = [...S.waves];
   waves[d] = data;
