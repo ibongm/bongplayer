@@ -1,0 +1,34 @@
+name: Try
+on: { push: { branches: [rebuild-check] } }
+permissions: { contents: read, actions: read }
+jobs:
+  try:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: go
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}", PYTHONUTF8: "1" }
+        run: |
+          gh run download 51005009356 -n BongPlayer-Windows -D inst
+          Get-ChildItem inst -Recurse | Select-Object FullName, Length
+          $s = Get-ChildItem inst -Recurse -Filter *.exe | Select-Object -First 1
+          Start-Process $s.FullName -ArgumentList "/S" -Wait
+          $exe = "$env:LOCALAPPDATA\BongPlayer\bongplayer.exe"
+          Get-ChildItem "$env:LOCALAPPDATA\BongPlayer"
+          pip install --quiet playwright
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 12
+          "exited: $($p.HasExited) title: $((Get-Process -Id $p.Id).MainWindowTitle)"
+          Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | Select-Object -First 3 -ExpandProperty CommandLine
+          try { (Invoke-WebRequest http://127.0.0.1:9333/json/version -UseBasicParsing).Content } catch { "cdp: $_" }
+          try { (Invoke-WebRequest http://127.0.0.1:9333/json/list -UseBasicParsing).Content } catch { "cdp: $_" }
+          python -c "from playwright.sync_api import sync_playwright as s; p=s().start(); b=p.chromium.connect_over_cdp('http://127.0.0.1:9333'); print(b.contexts, [x.pages for x in b.contexts])"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save("$pwd\desk.png")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: desk, path: desk.png }
