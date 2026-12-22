@@ -110,6 +110,10 @@ fn now_secs() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
+fn tracks(n: usize) -> String {
+    format!("{n} {}", if n == 1 { "track" } else { "tracks" })
+}
+
 pub(crate) fn db(x: f32) -> f32 {
     10f32.powf(x / 20.0)
 }
@@ -235,6 +239,10 @@ impl App {
     pub fn notice(&self, kind: &'static str, text: impl Into<String>) {
         self.post(Msg::Notice(kind, text.into()));
     }
+    /// True while a file is being opened for a deck.
+    pub fn is_loading(&self) -> bool {
+        self.lock().decks.iter().any(|d| d.pending.is_some())
+    }
     pub fn wave(&self, path: &str) -> Vec<u8> {
         self.store(|s| s.wave(path)).ok().flatten().unwrap_or_default()
     }
@@ -354,8 +362,8 @@ impl App {
                 let app = Arc::clone(self);
                 let _ = std::thread::Builder::new().name("import".into()).spawn(move || {
                     match library::import_playlist(&app, Path::new(&path)) {
-                        Ok((id, found, 0)) => app.imported(id, "good", format!("Playlist imported: {found} tracks")),
-                        Ok((id, found, lost)) => app.imported(id, "warn", format!("Playlist imported: {found} tracks, {lost} not found (shown in red)")),
+                        Ok((id, found, 0)) => app.imported(id, "good", format!("Playlist imported: {}", tracks(found))),
+                        Ok((id, found, lost)) => app.imported(id, "warn", format!("Playlist imported: {}, {lost} not found (shown in red)", tracks(found))),
                         Err(e) => app.notice("bad", e),
                     }
                 });

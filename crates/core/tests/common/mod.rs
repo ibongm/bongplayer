@@ -102,7 +102,8 @@ impl Rig {
         let (app, engine) = App::new(
             Options { data: Some(dir.path().join("data")), hardware: false, lyrics_server: lyrics.into() },
             Arc::new(move |n, j| {
-                if n != "fast" {
+                // Only what tests look at; a long shift sends a million state updates.
+                if matches!(n, "notice" | "ui") {
                     ev.lock().unwrap().push((n.to_string(), serde_json::from_str(&j).unwrap()));
                 }
             }),
@@ -129,7 +130,7 @@ impl Rig {
         self.go(Command::State).unwrap()["queue"].as_array().unwrap().iter().map(|q| q["path"].as_str().unwrap().to_string()).collect()
     }
     fn busy(&self) -> bool {
-        self.state()["decks"].as_array().unwrap().iter().any(|d| !d["loading"].is_null())
+        self.app.is_loading()
     }
     pub fn step(&mut self) {
         // Loading takes real time; the test clock waits for it.

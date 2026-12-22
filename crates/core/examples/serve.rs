@@ -1,5 +1,5 @@
-//! Runs BongPlayer in a browser, without Windows or a sound card: real program, silent output.
-//! Used to try and test the interface.  cargo run -p bp-core --example serve -- <data> [port]
+//! Runs BongPlayer in a browser, without Windows or a sound card: real program, silent output unless asked.
+//! Used to try and test the interface.  cargo run -p bp-core --example serve -- <data> [port] [lyrics address] [sound]
 
 use bp_core::{App, Options};
 use serde_json::Value;
@@ -14,10 +14,12 @@ fn main() {
     let data = a.next().unwrap_or("target/serve-data".into());
     let port: u16 = a.next().and_then(|p| p.parse().ok()).unwrap_or(5180);
     let lyrics = a.next().unwrap_or("http://127.0.0.1:9".into());
+    // With "sound" as the fourth word it uses the real sound card.
+    let hardware = a.next().is_some_and(|x| x == "sound");
     let clients: Clients = Default::default();
     let c = Arc::clone(&clients);
     let (app, engine) = App::new(
-        Options { data: Some(data.into()), hardware: false, lyrics_server: lyrics },
+        Options { data: Some(data.into()), hardware, lyrics_server: lyrics },
         Arc::new(move |n, j| {
             if let Ok(mut l) = c.lock() {
                 l.retain(|t| t.send(format!("event: {n}\ndata: {j}\n\n")).is_ok());

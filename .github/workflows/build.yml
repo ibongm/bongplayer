@@ -45,12 +45,16 @@ jobs:
           $p.CloseMainWindow() | Out-Null
           if (-not $p.WaitForExit(10000)) { throw "BongPlayer did not close" }
           Write-Host "Started, stayed up and closed normally."
-      - name: Use the real window
+      - name: Install it like a user and use the real window
+        shell: pwsh
         env:
           PYTHONUTF8: "1"
         run: |
+          $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
           pip install --quiet playwright
-          python tools/windows_check.py target/release/bongplayer.exe screens
+          python tools/windows_check.py "$env:LOCALAPPDATA/BongPlayer/bongplayer.exe" screens
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

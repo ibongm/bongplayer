@@ -265,7 +265,13 @@ impl Supervisor {
         }
         let cue_card = if self.cfg.mode == Mode::TwoCards { find(&self.cfg.cue) } else { None };
         for (dev, card) in order {
-            match self.open_card(dev, card, cue_card) {
+            // Four outputs if the card has them; if that does not work, sound comes first.
+            let four = self.cfg.mode == Mode::FourChannel;
+            let mut opened = self.open_card(dev, card, cue_card, four);
+            if four && opened.is_err() {
+                opened = self.open_card(dev, card, cue_card, false);
+            }
+            match opened {
                 Ok((o, rate, channels)) => {
                     let mut o = o;
                     o.chosen_present = wanted.is_some();
@@ -302,11 +308,15 @@ impl Supervisor {
         }
     }
 
-    fn open_card(&mut self, dev: &cpal::Device, card: &Card, cue: Option<&(cpal::Device, Card)>) -> Result<(Open, u32, u16), String> {
+    fn open_card(&mut self, dev: &cpal::Device, card: &Card, cue: Option<&(cpal::Device, Card)>, four: bool) -> Result<(Open, u32, u16), String> {
         let mut sup = dev.default_output_config().map_err(|e| e.to_string())?;
-        if self.cfg.mode == Mode::FourChannel && sup.channels() < 4 {
-            if let Ok(mut all) = dev.supported_output_configs() {
-                if let Some(c) = all.find(|c| c.channels() >= 4) {
+        if four && sup.channels() < 4 {
+            if let Ok(all) = dev.supported_output_configs() {
+                let usable = |f| [SampleFormat::F32, SampleFormat::I32, SampleFormat::I16].iter().position(|x| *x == f);
+                let best = all
+                    .filter(|c| c.channels() >= 4 && usable(c.sample_format()).is_some())
+                    .min_by_key(|c| (c.channels(), usable(c.sample_format())));
+                if let Some(c) = best {
                     let rate = sup.sample_rate().clamp(c.min_sample_rate(), c.max_sample_rate());
                     sup = c.with_sample_rate(rate);
                 }
