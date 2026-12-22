@@ -1,0 +1,25 @@
+[package]
+name = "bp-engine"
+description = "BongPlayer sound engine: decoding, decks, mixer, sampler, limiter, sound cards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+symphonia = { version = "0.6", features = ["mp3", "aac", "isomp4", "aiff"] }
+cpal = "0.18"
+rtrb = "0.4"
+
+[dev-dependencies]
+rtrb = "0.4"
+
+[build-dependencies]
+cc = "1"
+
+# Sound-card thread at real-time priority, so a busy PC does not cause dropouts.
+[target.'cfg(windows)'.dependencies]
+cpal = { version = "0.18", features = ["realtime"] }
+
+[lints]
+workspace = true

@@ -1,45 +1,61 @@
-use serde::Serialize;
+//! The Windows program around `bp-core`: one window, two calls, and events for the screen.
 
-/// Basic information about the running app, shown in the titlebar.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AppInfo {
-    pub name: String,
-    pub version: String,
+use std::sync::Arc;
+
+use bp_core::{lyrics, App, Options};
+use serde_json::Value;
+use tauri::{Emitter, Manager, State, WindowEvent};
+
+/// Every command and question from the interface.
+#[tauri::command(async)]
+fn call(app: State<'_, Arc<App>>, c: Value) -> Result<Value, String> {
+    app.call(c)
 }
 
-#[tauri::command]
-fn app_info() -> AppInfo {
-    AppInfo {
-        name: "BongPlayer".to_owned(),
-        version: env!("CARGO_PKG_VERSION").to_owned(),
-    }
+/// The waveform picture of a track, as raw bytes.
+#[tauri::command(async)]
+fn wave(app: State<'_, Arc<App>>, path: String) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(app.wave(&path))
 }
 
 pub fn run() {
-    if let Err(err) = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
-        .run(tauri::generate_context!())
-    {
-        eprintln!("BongPlayer failed to start: {err}");
+    let r = tauri::Builder::default()
+        // Two copies would fight over the sound card; the second start shows the first window.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![call, wave])
+        .setup(|t| {
+            let handle = t.handle().clone();
+            let data = t.path().app_local_data_dir()?;
+            let (app, engine) = App::new(
+                Options { data: Some(data), hardware: true, lyrics_server: lyrics::LRCLIB.into() },
+                Arc::new(move |name, json| {
+                    if let Ok(v) = serde_json::from_str::<Value>(&json) {
+                        let _ = handle.emit(name, v);
+                    }
+                }),
+            )?;
+            if let Some(e) = engine {
+                app.run(e);
+            }
+            t.manage(app);
+            Ok(())
+        })
+        .on_window_event(|w, e| {
+            if let WindowEvent::Destroyed = e {
+                if let Some(a) = w.try_state::<Arc<App>>() {
+                    a.close();
+                }
+            }
+        })
+        .run(tauri::generate_context!());
+    if let Err(e) = r {
+        eprintln!("BongPlayer could not start: {e}");
         std::process::exit(1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_info_reports_name_and_crate_version() {
-        let info = app_info();
-        assert_eq!(info.name, "BongPlayer");
-        assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-    }
-
-    #[test]
-    fn app_info_serialises_to_the_ipc_shape() {
-        let json = serde_json::to_value(app_info()).expect("serialise");
-        assert!(json.get("name").is_some_and(|v| v.is_string()));
-        assert!(json.get("version").is_some_and(|v| v.is_string()));
     }
 }

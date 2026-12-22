@@ -1,19 +1,13 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
 
-// Tauri expects a fixed dev port and must not have the screen cleared.
-// Not 1420 (Tauri template default): Hyper-V/WSL can reserve that range on Windows.
+// In a plain browser the interface talks to `cargo run -p bp-core --example serve`.
+const core = { target: "http://127.0.0.1:5180" };
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  root: "ui",
+  plugins: [react()],
   clearScreen: false,
-  server: {
-    port: 5173,
-    strictPort: true,
-    watch: { ignored: ["**/src-tauri/**", "**/target/**"] },
-  },
-  build: {
-    target: "es2022",
-    outDir: "dist",
-  },
+  build: { outDir: "../dist", emptyOutDir: true, target: "chrome110" },
+  server: { port: 5173, strictPort: true, proxy: { "/call": core, "/wave": core, "/events": core } },
 });
