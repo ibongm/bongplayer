@@ -1,0 +1,26 @@
+[package]
+name = "bp-core"
+description = "BongPlayer without a window: library, analysis, Automix, radio, lyrics, controller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+bp-engine = { path = "../engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.40", features = ["bundled"] }
+lofty = "0.25"
+realfft = "3"
+rtrb = "0.4"
+midir = "0.11"
+native-tls = "0.2"
+encoding_rs = "0.8"
+symphonia = { version = "0.6", features = ["mp3", "aac", "isomp4", "aiff"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

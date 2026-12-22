@@ -1,0 +1,107 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Tests and Windows installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: npx tauri build
+      - name: Start the finished program and check that it stays up
+        shell: pwsh
+        run: |
+          $p = Start-Process target/release/bongplayer.exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "BongPlayer closed by itself (code $($p.ExitCode))" }
+          $db = "$env:LOCALAPPDATA/hr.bong.bongplayer/library.db"
+          if (-not (Test-Path $db)) { throw "The library file was not created" }
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(10000)) { throw "BongPlayer did not close" }
+          Write-Host "Started, stayed up and closed normally."
+      - name: Install it like a user and use the real window
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          pip install --quiet playwright
+          python tools/windows_check.py "$env:LOCALAPPDATA/BongPlayer/bongplayer.exe" screens
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BongPlayer-Windows
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+          if-no-files-found: error
+
+  internet:
+    # Real stations and the real lyrics service. Not a reason to fail the build: they are
+    # other people's servers.
+    name: Live internet check
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p bp-core --test internet -- --ignored --nocapture
+
+  draft:
+    # A finished build of main becomes a draft release: installers with a direct link that only
+    # the owner sees until it is published by hand.
+    name: Draft release
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BongPlayer-Windows
+          path: out
+      - run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$(gh release view "$v" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "$v is already published. Raise the version for a new one."; exit 0
+          fi
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --draft --target "$GITHUB_SHA" --title "BongPlayer ${v#v}" --notes-file CHANGELOG.md
+          find out -type f | while read -r f; do gh release upload "$v" "$f" --clobber; done
