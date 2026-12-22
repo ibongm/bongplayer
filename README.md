@@ -2,8 +2,8 @@
 
 A DJ console and bar music player for Windows 10 and 11: Automix through the day, two decks at night.
 
-**Install:** open the newest successful run under *Actions → Build*, download **BongPlayer-Windows**,
-and run the `.exe` (for one person) or the `.msi` (for all users of a PC). Windows may warn that the
+**Install:** open *Releases* and take the newest one (or *Actions → Build → BongPlayer-Windows*),
+then run the `.exe` (for one person) or the `.msi` (for all users of a PC). Windows may warn that the
 publisher is unknown, because the program is not signed: *More info → Run anyway*.
 
 ## What it does

@@ -79,3 +79,29 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p bp-core --test internet -- --ignored --nocapture
+
+  draft:
+    # A finished build of main becomes a draft release: installers with a direct link that only
+    # the owner sees until it is published by hand.
+    name: Draft release
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BongPlayer-Windows
+          path: out
+      - run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$(gh release view "$v" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "$v is already published. Raise the version for a new one."; exit 0
+          fi
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --draft --target "$GITHUB_SHA" --title "BongPlayer ${v#v}" --notes-file CHANGELOG.md
+          find out -type f | while read -r f; do gh release upload "$v" "$f" --clobber; done
